@@ -1,0 +1,108 @@
+# ==============================================================================
+# IFTS 18 - Desarrollo de Sistemas de IA
+# TRABAJO PRÁCTICO Nº 5: Árboles de Clasificación y Validación Cruzada
+# ==============================================================================
+
+# 0. Carga inicial de librerías para toda la sesión
+library(caTools)
+library(rpart)
+library(rpart.plot)
+library(caret)
+library(dplyr)
+
+
+# ==============================================================================
+# EJERCICIO 1: Dataset Integrado (mtcars)
+# Objetivo: Predecir el tipo de transmisión (am)
+# ==============================================================================
+print("--- EJERCICIO 1: ÁRBOL MTCARS ---")
+
+# Data Wrangling: Forzamos la variable objetivo a factor cualitativo categórico
+mtcars_clean <- mtcars %>% mutate(am = as.factor(am))
+
+# Partición 75/25 con semilla aleatoria fija
+set.seed(42)
+split_mtcars <- sample.split(Y = mtcars_clean$am, SplitRatio = 0.75)
+train_mtcars <- subset(mtcars_clean, split_mtcars == TRUE)
+test_mtcars  <- subset(mtcars_clean, split_mtcars == FALSE)
+
+# Entrenamiento y visualización
+arbol_mtcars <- rpart(am ~ ., data = train_mtcars, method = "class")
+rpart.plot(arbol_mtcars, main = "Ej 1: Transmisión MTCARS")
+
+# Predicción y matriz de confusión
+pred_mtcars <- predict(arbol_mtcars, newdata = test_mtcars, type = "class")
+print(confusionMatrix(test_mtcars$am, pred_mtcars))
+
+
+# ==============================================================================
+# EJERCICIO 2: Dataset Kaggle CSV (Pokemon)
+# Objetivo: Predecir si un Pokémon es Legendario
+# ==============================================================================
+print("--- EJERCICIO 2: ÁRBOL POKEMON (CSV) ---")
+
+pokemon <- read.csv("pokemon.csv")
+
+# Data Wrangling: Factorizar variable objetivo y remover identificadores irrelevantes
+pokemon_clean <- pokemon %>%
+  mutate(Legendary = as.factor(Legendary)) %>%
+  select(-Name)
+
+# Partición 75/25
+set.seed(42)
+split_poke <- sample.split(Y = pokemon_clean$Legendary, SplitRatio = 0.75)
+train_poke <- subset(pokemon_clean, split_poke == TRUE)
+test_poke  <- subset(pokemon_clean, split_poke == FALSE)
+
+# Entrenamiento y visualización
+arbol_poke <- rpart(Legendary ~ ., data = train_poke, method = "class")
+rpart.plot(arbol_poke, main = "Ej 2: Pokémon Legendarios")
+
+
+# ==============================================================================
+# EJERCICIO 3: Ajuste de Hiperparámetros (Pruning)
+# Objetivo: Evitar el Overfitting limitando la arquitectura del árbol
+# ==============================================================================
+print("--- EJERCICIO 3: AJUSTE DE HIPERPARÁMETROS ---")
+
+# Control de particiones mínimas y profundidad máxima
+control_ajustado <- rpart.control(minsplit = 15, minbucket = 5, maxdepth = 4)
+
+# Re-entrenamiento con límites estructurales
+arbol_poke_mejorado <- rpart(Legendary ~ ., data = train_poke, method = "class", control = control_ajustado)
+rpart.plot(arbol_poke_mejorado, main = "Ej 3: Pokémon Mejorado (Pruning)")
+
+# Validación del modelo ajustado
+pred_poke_mej <- predict(arbol_poke_mejorado, newdata = test_poke, type = "class")
+print(confusionMatrix(test_poke$Legendary, pred_poke_mej))
+
+
+# ==============================================================================
+# EJERCICIO 4: Árboles Independientes por Sector
+# Objetivo: Comparar el poder predictivo de Estadísticas vs Taxonomía
+# ==============================================================================
+print("--- EJERCICIO 4: ÁRBOLES INDEPENDIENTES POR SECTOR ---")
+
+# Sector A: Aislamiento de variables numéricas de combate
+pokemon_stats <- pokemon_clean %>%
+  select(Total, HP, Attack, Defense, SpAtk, SpDef, Speed, Legendary)
+
+# Sector B: Aislamiento de variables cualitativas y de clasificación
+pokemon_clase <- pokemon_clean %>%
+  select(Type1, Type2, Generation, Legendary)
+
+# Entrenamiento de árboles independientes (usando solo el 75% de entrenamiento)
+arbol_stats <- rpart(Legendary ~ ., data = subset(pokemon_stats, split_poke == TRUE), method = "class")
+rpart.plot(arbol_stats, main = "Ej 4: Predictor por Estadísticas (Sector A)")
+
+arbol_clase <- rpart(Legendary ~ ., data = subset(pokemon_clase, split_poke == TRUE), method = "class")
+rpart.plot(arbol_clase, main = "Ej 4: Predictor por Taxonomía (Sector B)")
+
+# Validación cruzada final para comparar rendimientos
+pred_stats <- predict(arbol_stats, newdata = subset(pokemon_stats, split_poke == FALSE), type = "class")
+print("--- EXACTITUD ÁRBOL SECTOR A (ESTADÍSTICAS) ---")
+print(confusionMatrix(subset(pokemon_stats, split_poke == FALSE)$Legendary, pred_stats)$overall["Accuracy"])
+
+pred_clase <- predict(arbol_clase, newdata = subset(pokemon_clase, split_poke == FALSE), type = "class")
+print("--- EXACTITUD ÁRBOL SECTOR B (TAXONOMÍA) ---")
+print(confusionMatrix(subset(pokemon_clase, split_poke == FALSE)$Legendary, pred_clase)$overall["Accuracy"])
