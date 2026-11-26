@@ -1,0 +1,140 @@
+# ==============================================================================
+# IFTS 18 - Desarrollo de Sistemas de IA
+# TRABAJO PRÁCTICO Nº 4: Manipulación y Limpieza de Datos (Data Wrangling con tidyverse)
+# ==============================================================================
+
+# Instalación y carga de librería (descomentar install.packages si es necesario)
+# install.packages("tidyverse")
+library(tidyverse)
+
+# ------------------------------------------------------------------------------
+# Ejercicio 1: Particionar un set de datos (4 variables) y ordenar por una columna
+# ------------------------------------------------------------------------------
+ejercicio_1 <- mtcars %>%
+  select(mpg, cyl, hp, gear) %>%
+  arrange(hp)
+
+print("--- EJERCICIO 1: MTCARS ORDENADO POR HP ---")
+print(ejercicio_1)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 2: Subset de Pokémon (Nombre, Tipo 1, Tipo 2, Generación) y multitipo
+# ------------------------------------------------------------------------------
+pokemon <- read.csv("pokemon.csv")
+pokemon_tibble <- tibble(pokemon)
+
+# 1. Crear el subset con las columnas solicitadas
+subset_pokemon <- pokemon_tibble %>%
+  select(Name, Type1, Type2, Generation)
+
+# 2. Filtrar cuáles tienen más de un tipo
+pokemon_multitipo <- subset_pokemon %>%
+  filter(!is.na(Type2) & Type2 != "")
+
+print("--- PRIMERAS FILAS DEL SUBSET ORIGINAL ---")
+print(subset_pokemon)
+print(paste("Cantidad total de Pokémon con más de un tipo:", nrow(pokemon_multitipo)))
+print("--- POKÉMON CON MÁS DE UN TIPO ---")
+print(pokemon_multitipo)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 3: Pokémon con dos tipos y legendarios guardados en un tibble
+# ------------------------------------------------------------------------------
+pokemon_dos_tipos <- pokemon %>%
+  filter(!is.na(Type2) & Type2 != "")
+
+pokemon_dos_tipos_legendarios <- pokemon_dos_tipos %>%
+  filter(Legendary == "True" | Legendary == TRUE)
+
+tibble_legendarios <- tibble(pokemon_dos_tipos_legendarios)
+
+print("--- POKÉMON CON DOS TIPOS Y LEGENDARIOS ---")
+print(tibble_legendarios)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 4: Enriquecimiento de datos (columnas de tipo y estilo de combate)
+# ------------------------------------------------------------------------------
+pokemon_enriquecido <- pokemon_tibble %>%
+  mutate(
+    Es_Multitipo = ifelse(!is.na(Type2) & Type2 != "", TRUE, FALSE),
+    Es_Defensivo = ifelse(Defense > Attack, TRUE, FALSE),
+    Es_Ofensivo  = ifelse(Attack > Defense, TRUE, FALSE),
+    Es_Neutral   = ifelse(Attack == Defense, TRUE, FALSE)
+  )
+
+resultado_visual <- pokemon_enriquecido %>%
+  select(Name, Type1, Type2, Attack, Defense, Es_Multitipo, Es_Defensivo, Es_Ofensivo, Es_Neutral)
+
+print("--- DATASET ENRIQUECIDO (Primeras filas) ---")
+print(resultado_visual)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 5: Resumen estadístico general y conteo de categorías creadas
+# ------------------------------------------------------------------------------
+print("--- RESUMEN ESTADÍSTICO GENERAL ---")
+summary(pokemon_enriquecido)
+
+print("--- DISTRIBUCIÓN: ¿Tienen más de un tipo? ---")
+resumen_multitipo <- pokemon_enriquecido %>% count(Es_Multitipo)
+print(resumen_multitipo)
+
+print("--- DISTRIBUCIÓN: Estilo Defensivo ---")
+resumen_defensivo <- pokemon_enriquecido %>% count(Es_Defensivo)
+print(resumen_defensivo)
+
+print("--- DISTRIBUCIÓN: Estilo Ofensivo ---")
+resumen_ofensivo <- pokemon_enriquecido %>% count(Es_Ofensivo)
+print(resumen_ofensivo)
+
+print("--- DISTRIBUCIÓN: Estilo Neutral ---")
+resumen_neutral <- pokemon_enriquecido %>% count(Es_Neutral)
+print(resumen_neutral)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 6: Cantidad de dinosaurios descubiertos por país (data.frame)
+# ------------------------------------------------------------------------------
+dinos <- read.csv("Dinos.csv")
+
+dinos_por_pais <- dinos %>%
+  count(lived_in) %>%
+  arrange(desc(n)) %>%
+  as.data.frame()
+
+print("--- CANTIDAD DE DINOSAURIOS POR UBICACIÓN (Mayor a Menor) ---")
+print(dinos_por_pais)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 7: Cantidad de dinosaurios por período y dieta (data.frame)
+# ------------------------------------------------------------------------------
+dinos_periodo_dieta <- dinos %>%
+  count(period, diet) %>%
+  arrange(desc(n)) %>%
+  as.data.frame()
+
+print("--- CANTIDAD DE DINOSAURIOS POR PERÍODO Y DIETA ---")
+print(dinos_periodo_dieta)
+
+
+# ------------------------------------------------------------------------------
+# Ejercicio 8: Separación de la clasificación taxonómica en 4 niveles
+# ------------------------------------------------------------------------------
+dinos_taxonomia_limpia <- dinos %>%
+  separate(
+    col = taxonomy,
+    into = c("Taxonomia_Nivel_1", "Taxonomia_Nivel_2", "Taxonomia_Nivel_3", "Taxonomia_Nivel_4"),
+    sep = " ",
+    extra = "drop",
+    fill = "right"
+  )
+
+validacion_taxonomia <- dinos_taxonomia_limpia %>%
+  select(name, Taxonomia_Nivel_1, Taxonomia_Nivel_2, Taxonomia_Nivel_3, Taxonomia_Nivel_4)
+
+print("--- TAXONOMÍA SEPARADA EN 4 NIVELES ---")
+print(head(validacion_taxonomia, 10))
